@@ -1,0 +1,147 @@
+# ESPHome Blackbox
+
+When an ESPHome node drops off, this tells you when, how often, and what it
+was saying just before.
+
+Home Assistant shows that a node is `unavailable`. It does not keep what the
+node logged in the seconds before, does not count how often it happens, and
+does not tell a node that restarted from one that only lost its Wi-Fi. ESPHome
+Blackbox does those three things, for every ESPHome node you already have.
+
+> **What it does on its own:** it listens. It opens a second connection to
+> each node, next to Home Assistant's own, and subscribes to its logs. It
+> never sends a command, never restarts a node, and needs no change to your
+> firmware.
+
+## Will this be useful to me?
+
+**If a node of yours drops off now and then and you do not know why**, yes.
+You get the last lines it logged before each outage, and a count per day.
+
+**If one keeps restarting**, a Repair tells you so, with the last line it sent.
+
+**If your nodes never misbehave**, the sensors will read zero. That is fine,
+and not urgent.
+
+## What it can and cannot know
+
+ESPHome's API does not tell a client whether a node has restarted. So what
+this integration can state depends on what the node exposes:
+
+| The node has | What you get |
+|---|---|
+| Nothing special | Each outage: when, how long, announced by the node or not, the lines before it, and whether the firmware changed meanwhile |
+| An `uptime` sensor | Also: restart confirmed, or ruled out (a plain connection loss) |
+| A `debug` reset-reason text sensor | Also: the reason of the restart (power-on, watchdog, crash, software) |
+
+Both are standard ESPHome components. To add them:
+
+```yaml
+debug:
+
+sensor:
+  - platform: uptime
+    name: Uptime
+
+text_sensor:
+  - platform: debug
+    reset_reason:
+      name: Reset reason
+```
+
+Two limits to know about:
+
+- **Nothing is recorded while Home Assistant itself is down.** A node that
+  restarted during a Home Assistant restart is not an outage here.
+- **Nodes that use deep sleep are left alone.** Dropping off is their normal
+  life.
+
+## Installation
+
+Through HACS, as a custom repository of type *Integration*, then
+**Settings > Devices & services > Add integration > ESPHome Blackbox**. There
+is nothing to enter: every ESPHome node set up in Home Assistant is followed,
+using the address and encryption key Home Assistant already has.
+
+Requires Home Assistant 2026.10 or newer.
+
+## What you get
+
+For each node, on its existing ESPHome device page:
+
+| Entity | What it shows |
+|---|---|
+| **Outages in 24 hours** | How many times the node dropped off in the last 24 hours |
+| **Last outage** | When, with duration and restart status as attributes |
+| **Last outage cause** | Firmware update, restart, unexpected restart, connection lost, or unknown |
+| **Outage** (event) | Fires once per outage, when the node is back. Carries the last lines logged before it, for notifications and automations |
+
+All four are diagnostic entities.
+
+### Causes
+
+| Cause | Meaning |
+|---|---|
+| Firmware update | The node came back with a different build |
+| Restart | The node restarted and said goodbye first (restart button, safe reboot) |
+| Unexpected restart | The node restarted without warning (needs `uptime`) |
+| Connection lost | The node kept running; only the connection dropped (needs `uptime`) |
+| Unknown | The node went away without warning, and it has no `uptime` sensor to tell which |
+
+### Repair
+
+A Repair is raised when a node has 5 outages it did not choose within 60
+minutes, and goes away by itself when it is stable again. Restarts you asked
+for and firmware updates are not counted. Both numbers are options.
+
+### Diagnostics
+
+**Settings > Devices & services > ESPHome Blackbox > Download diagnostics**
+gives every recorded outage of every node, with all the lines kept. IP and
+MAC addresses are masked, and no encryption key is ever written.
+
+## Options
+
+| Option | Default | |
+|---|---|---|
+| Lines to keep | Warnings and errors | A node only sends what its own `logger:` level allows. On a Bluetooth proxy, "Info" is mostly Bluetooth stack chatter and pushes the useful lines out |
+| Nodes to leave alone | none | No connection is opened to these |
+| Outages before a Repair | 5 | |
+| Within | 60 min | |
+
+## Cost on the node
+
+One more API connection per node. An ESP8266 accepts 4 by default and an
+ESP32 5; Home Assistant uses one. The node also sends its log lines twice,
+once to each client, at the level chosen above. When the node has an uptime or
+reset-reason sensor, its states are sent to this second client too; otherwise
+they are not.
+
+The last 50 lines per node are kept in memory. Only the lines attached to an
+outage are written to disk, for up to 100 outages and 30 days per node.
+
+## Example: a notification with the last lines
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.kitchen_node_outage
+actions:
+  - action: notify.mobile_app_phone
+    data:
+      title: "Kitchen node dropped off ({{ trigger.to_state.attributes.event_type }})"
+      message: "{{ trigger.to_state.attributes.lines[-5:] | join('\n') }}"
+```
+
+## Trying it against your nodes without installing
+
+`scripts/live_capture.py` runs the same recorders from a terminal, reading the
+nodes from a copy of Home Assistant's `core.config_entries` file. See its
+header.
+
+## Status
+
+First version. Verified on real hardware: connecting with and without API
+encryption, and a provoked connection loss classified as "connection lost" on
+a node with `uptime` and "unknown" on a node without. A real restart of a
+node has not been observed yet.

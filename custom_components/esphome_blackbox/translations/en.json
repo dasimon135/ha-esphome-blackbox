@@ -1,0 +1,87 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ESPHome Blackbox",
+        "description": "Every ESPHome node already set up in Home Assistant will be followed. There is nothing to enter, and nothing to change on the nodes."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already set up. One entry follows every node."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ESPHome Blackbox",
+        "data": {
+          "log_level": "Lines to keep",
+          "excluded": "Nodes to leave alone",
+          "threshold": "Outages before a Repair is raised",
+          "window_minutes": "Within"
+        },
+        "data_description": {
+          "log_level": "Warnings and errors are enough to see what a node said before dropping off. A node only sends what its own logger level allows.",
+          "excluded": "No connection is opened to these nodes.",
+          "threshold": "Only outages the node did not choose are counted: restarts you asked for and firmware updates are not."
+        }
+      }
+    }
+  },
+  "selector": {
+    "log_level": {
+      "options": {
+        "error": "Errors only",
+        "warn": "Warnings and errors",
+        "info": "Info and above",
+        "debug": "Debug and above"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "outages_24h": {
+        "name": "Outages in 24 hours"
+      },
+      "last_outage": {
+        "name": "Last outage"
+      },
+      "last_cause": {
+        "name": "Last outage cause",
+        "state": {
+          "firmware_update": "Firmware update",
+          "restart": "Restart",
+          "unexpected_restart": "Unexpected restart",
+          "network": "Connection lost",
+          "unknown": "Unknown"
+        }
+      }
+    },
+    "event": {
+      "outage": {
+        "name": "Outage",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "firmware_update": "Firmware update",
+              "restart": "Restart",
+              "unexpected_restart": "Unexpected restart",
+              "network": "Connection lost",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "unstable": {
+      "title": "{name} keeps dropping off",
+      "description": "{name} dropped off {count} times in the last {minutes} minutes without being asked to.\n\nLast line it sent before the latest outage:\n\n`{last_line}`\n\nThe Outage event entity of this node carries the lines before each outage, and its diagnostics download has all of them. This message goes away by itself once the node is stable again."
+    },
+    "unstable_no_uptime": {
+      "title": "{name} keeps dropping off",
+      "description": "{name} dropped off {count} times in the last {minutes} minutes without being asked to.\n\nLast line it sent before the latest outage:\n\n`{last_line}`\n\nThis node has no uptime sensor, so it is not known whether it restarts or only loses its connection. Adding this to its ESPHome configuration tells the two apart, and gives the reason of each restart:\n\n```yaml\ndebug:\n\nsensor:\n  - platform: uptime\n    name: Uptime\n\ntext_sensor:\n  - platform: debug\n    reset_reason:\n      name: Reset reason\n```\n\nThis message goes away by itself once the node is stable again."
+    }
+  }
+}

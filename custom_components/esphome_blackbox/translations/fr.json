@@ -1,0 +1,87 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ESPHome Blackbox",
+        "description": "Tous les nœuds ESPHome déjà configurés dans Home Assistant seront suivis. Il n'y a rien à saisir, et rien à changer sur les nœuds."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Déjà configuré. Une seule entrée suit tous les nœuds."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ESPHome Blackbox",
+        "data": {
+          "log_level": "Lignes à garder",
+          "excluded": "Nœuds à laisser tranquilles",
+          "threshold": "Coupures avant de lever une réparation",
+          "window_minutes": "En l'espace de"
+        },
+        "data_description": {
+          "log_level": "Les avertissements et les erreurs suffisent pour voir ce qu'un nœud disait avant de décrocher. Un nœud n'envoie que ce que son propre niveau de journal autorise.",
+          "excluded": "Aucune connexion n'est ouverte vers ces nœuds.",
+          "threshold": "Seules les coupures que le nœud n'a pas choisies comptent : les redémarrages demandés et les mises à jour du firmware ne comptent pas."
+        }
+      }
+    }
+  },
+  "selector": {
+    "log_level": {
+      "options": {
+        "error": "Erreurs seulement",
+        "warn": "Avertissements et erreurs",
+        "info": "Info et au-dessus",
+        "debug": "Debug et au-dessus"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "outages_24h": {
+        "name": "Coupures sur 24 heures"
+      },
+      "last_outage": {
+        "name": "Dernière coupure"
+      },
+      "last_cause": {
+        "name": "Cause de la dernière coupure",
+        "state": {
+          "firmware_update": "Mise à jour du firmware",
+          "restart": "Redémarrage",
+          "unexpected_restart": "Redémarrage inattendu",
+          "network": "Connexion perdue",
+          "unknown": "Inconnue"
+        }
+      }
+    },
+    "event": {
+      "outage": {
+        "name": "Coupure",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "firmware_update": "Mise à jour du firmware",
+              "restart": "Redémarrage",
+              "unexpected_restart": "Redémarrage inattendu",
+              "network": "Connexion perdue",
+              "unknown": "Inconnue"
+            }
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "unstable": {
+      "title": "{name} décroche sans arrêt",
+      "description": "{name} a décroché {count} fois en {minutes} minutes sans qu'on le lui demande.\n\nDernière ligne envoyée avant la coupure la plus récente :\n\n`{last_line}`\n\nL'entité événement Coupure de ce nœud porte les lignes d'avant chaque coupure, et le téléchargement des diagnostics les contient toutes. Ce message disparaît tout seul quand le nœud redevient stable."
+    },
+    "unstable_no_uptime": {
+      "title": "{name} décroche sans arrêt",
+      "description": "{name} a décroché {count} fois en {minutes} minutes sans qu'on le lui demande.\n\nDernière ligne envoyée avant la coupure la plus récente :\n\n`{last_line}`\n\nCe nœud n'a pas de capteur uptime : on ne sait donc pas s'il redémarre ou s'il perd seulement sa connexion. Ajouter ceci à sa configuration ESPHome permet de distinguer les deux, et donne la raison de chaque redémarrage :\n\n```yaml\ndebug:\n\nsensor:\n  - platform: uptime\n    name: Uptime\n\ntext_sensor:\n  - platform: debug\n    reset_reason:\n      name: Reset reason\n```\n\nCe message disparaît tout seul quand le nœud redevient stable."
+    }
+  }
+}

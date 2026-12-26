@@ -1,0 +1,8 @@
+# Home Assistant and its custom-component test harness. Pinning the harness
+# pins the Home Assistant release (0.13.375 -> 2026.10.4).
+pytest-homeassistant-custom-component==0.13.375
+pytest-cov
+
+# The harness does not install per-integration requirements. This is the
+# version the ESPHome integration of that Home Assistant release pins.
+aioesphomeapi==46.6.0
