@@ -6,3 +6,8 @@ pytest-cov
 # The harness does not install per-integration requirements. This is the
 # version the ESPHome integration of that Home Assistant release pins.
 aioesphomeapi==46.6.0
+
+# aioesphomeapi depends on habluetooth without an upper bound, and the harness
+# patches a function that newer releases no longer have. This is the version
+# that Home Assistant release pins in its package constraints.
+habluetooth==7.1.2
