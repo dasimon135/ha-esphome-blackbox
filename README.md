@@ -141,7 +141,17 @@ header.
 
 ## Status
 
-First version. Verified on real hardware: connecting with and without API
-encryption, and a provoked connection loss classified as "connection lost" on
-a node with `uptime` and "unknown" on a node without. A real restart of a
-node has not been observed yet.
+Young, and running on one Home Assistant with eight ESPHome nodes. Seen on that
+hardware so far:
+
+- connecting with and without API encryption;
+- connection losses: "connection lost" on a node with `uptime`, "unknown" on a
+  node without;
+- a firmware update over Wi-Fi: restart confirmed, with its reset reason and
+  the update's own log lines attached;
+- an unexpected restart, after 14 minutes away: restart confirmed, with the
+  reset reason "Reboot request from wifi";
+- the Repair, raised on a node that dropped off five times within an hour.
+
+Covered by the tests only: a restart the node announces without a firmware
+change (restart button, safe reboot), and nodes that use deep sleep.

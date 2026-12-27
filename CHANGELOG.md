@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.1] - 2026-12-27
+
+### Real node restarts have now been observed
+
+Documentation only: the integration behaves exactly as in 0.1.0, and there is
+nothing to gain from updating beyond the version number.
+
+The 0.1.0 notes said that a real node restart had never been seen on hardware.
+Two have been since, on ESP32 nodes with the `uptime` and `debug` sensors, and
+both were read correctly:
+
+- a firmware update over Wi-Fi: restart confirmed, reset reason attached, and
+  the update's own log lines kept;
+- an unexpected restart after 14 minutes away: restart confirmed, with the
+  reset reason "Reboot request from wifi".
+
+The README's Status section now lists what has been seen on hardware. Still
+covered by the tests only: a restart the node announces without a firmware
+change (restart button, safe reboot), and nodes that use deep sleep.
+
 ## [0.1.0] - 2026-12-27
 
 ### First release: a record of every time an ESPHome node drops off
