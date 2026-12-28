@@ -58,7 +58,8 @@ Two limits to know about:
 
 ## Installation
 
-Through HACS, as a custom repository of type *Integration*, then
+From the Marketplace (HACS before Home Assistant 2026.11), as a custom repository
+of type *Integration*, then
 **Settings > Devices & services > Add integration > ESPHome Blackbox**. There
 is nothing to enter: every ESPHome node set up in Home Assistant is followed,
 using the address and encryption key Home Assistant already has.
