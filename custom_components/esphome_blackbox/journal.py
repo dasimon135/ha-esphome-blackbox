@@ -15,6 +15,7 @@ Methods that can close an outage return it, or None.
 
 from __future__ import annotations
 
+import math
 import re
 from collections import deque
 from typing import Any
@@ -65,8 +66,11 @@ class NodeJournal:
         # minimum is the closest to the truth.
         self._boot_min: float | None = None
         self._boot_before: float | None = None
+        # When the node was last known to be running from that boot.
+        self._running_at: float | None = None
         self._samples = 0
         self._reason_fresh = False
+        self._wifi_signal: float | None = None
 
     # ----- what the recorder feeds in -------------------------------------
 
@@ -85,8 +89,14 @@ class NodeJournal:
             return None
         closed = self._finalize(now) if self._resolving else None
         if self._open is None:
-            self._open = Outage(start=now, announced=announced, lines=list(self._lines))
+            self._open = Outage(
+                start=now,
+                announced=announced,
+                lines=list(self._lines),
+                wifi_signal=self._wifi_signal,
+            )
             self._lines.clear()
+        self._wifi_signal = None
         return closed
 
     def on_connect(
@@ -143,6 +153,7 @@ class NodeJournal:
         if not self._resolving:
             if boot is not None:
                 self._boot_min = boot if self._boot_min is None else min(self._boot_min, boot)
+                self._running_at = now
             return None
         if self._decided:
             return None
@@ -161,12 +172,22 @@ class NodeJournal:
             # An estimate can only be late. If even this one is not later
             # than the one before the outage, the node kept running.
             return self._decide(now, Reboot.EXCLUDED, boot)
+        if self._running_at is not None and boot < self._running_at - source.margin:
+            # It claims a boot from before we last saw it running, so the same
+            # boot, read late. A real restart can only come after that moment.
+            return self._decide(now, Reboot.EXCLUDED, boot)
         if source.is_timestamp or self._samples >= 2:
             # The timestamp flavour is exact. For the duration flavour the
             # first state after a connection may be a value published up to
             # one update interval ago; the second one is fresh.
             return self._decide(now, Reboot.CONFIRMED, boot)
         return None
+
+    def on_wifi_signal(self, value: float | None, missing: bool) -> None:
+        """A state of the Wi-Fi signal sensor arrived."""
+        if missing or value is None or not math.isfinite(value):
+            return
+        self._wifi_signal = value
 
     def on_reset_reason(self, now: float, text: str | None) -> Outage | None:
         """A state of the reset-reason text sensor arrived."""
@@ -199,6 +220,11 @@ class NodeJournal:
         if self._open is not None and not self._resolving:
             return self._open.start
         return None
+
+    @property
+    def all_outages(self) -> list[Outage]:
+        """Closed outages, plus the one in progress if there is one."""
+        return self.outages if self._open is None else [*self.outages, self._open]
 
     @property
     def last_outage(self) -> Outage | None:

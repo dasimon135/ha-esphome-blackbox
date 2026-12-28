@@ -31,7 +31,10 @@ def _outage(outage: Outage) -> dict[str, Any]:
         "restart": outage.reboot.value,
         "reset_reason": outage.reset_reason,
         "firmware_changed": outage.firmware_changed,
-        "lines": [_mask(format_line(line)) for line in outage.lines],
+        "wifi_signal": outage.wifi_signal,
+        "together": list(outage.together),
+        "last_line_age": outage.last_line_age,
+        "lines": [_mask(format_line(line, outage.start)) for line in outage.lines],
     }
 
 

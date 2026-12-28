@@ -70,6 +70,20 @@ class Outage:
     reboot: Reboot = Reboot.UNKNOWN
     reset_reason: str | None = None
     cause: Cause | None = None
+    # Last Wi-Fi signal the node reported before the outage, in dBm.
+    wifi_signal: float | None = None
+    # Names of the other nodes that dropped off at the same time.
+    together: list[str] = field(default_factory=list)
+
+    @property
+    def chosen(self) -> bool:
+        """True for an outage the node announced or a firmware update."""
+        return self.announced or self.firmware_changed
+
+    @property
+    def last_line_age(self) -> float | None:
+        """Seconds between the last line kept and the outage, None without one."""
+        return max(0.0, self.start - self.lines[-1].ts) if self.lines else None
 
     @property
     def duration(self) -> float | None:
@@ -89,6 +103,8 @@ class Outage:
             "reboot": self.reboot.value,
             "reset_reason": self.reset_reason,
             "cause": None if self.cause is None else self.cause.value,
+            "wifi_signal": self.wifi_signal,
+            "together": list(self.together),
             "lines": [line.as_list() for line in self.lines],
         }
 
@@ -104,4 +120,32 @@ class Outage:
             reboot=Reboot(raw.get("reboot", Reboot.UNKNOWN.value)),
             reset_reason=raw.get("reset_reason"),
             cause=None if cause is None else Cause(cause),
+            wifi_signal=None if raw.get("wifi_signal") is None else float(raw["wifi_signal"]),
+            together=[str(name) for name in raw.get("together") or []],
         )
+
+
+def group_together(
+    name: str, outage: Outage, others: list[tuple[str, list[Outage]]], window: float
+) -> bool:
+    """Link an outage with those of other nodes that started at the same time.
+
+    `others` holds (node name, its outages, the one in progress included). The
+    link is written on both sides, so a node that came back first also learns
+    about the ones that were noticed later. Returns True if anything changed.
+    Outages a node chose are left out: updating two nodes is not a failure.
+    """
+    if outage.chosen:
+        return False
+    changed = False
+    for other_name, outages in others:
+        for other in outages:
+            if other.chosen or abs(other.start - outage.start) > window:
+                continue
+            if other_name not in outage.together:
+                outage.together.append(other_name)
+                changed = True
+            if name not in other.together:
+                other.together.append(name)
+                changed = True
+    return changed

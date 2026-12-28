@@ -33,8 +33,9 @@ this integration can state depends on what the node exposes:
 | Nothing special | Each outage: when, how long, announced by the node or not, the lines before it, and whether the firmware changed meanwhile |
 | An `uptime` sensor | Also: restart confirmed, or ruled out (a plain connection loss) |
 | A `debug` reset-reason text sensor | Also: the reason of the restart (power-on, watchdog, crash, software) |
+| A `wifi_signal` sensor with "WiFi" in its name | Also: the last signal reported before the outage |
 
-Both are standard ESPHome components. To add them:
+All are standard ESPHome components. To add them:
 
 ```yaml
 debug:
@@ -42,6 +43,8 @@ debug:
 sensor:
   - platform: uptime
     name: Uptime
+  - platform: wifi_signal
+    name: WiFi Signal
 
 text_sensor:
   - platform: debug
@@ -79,6 +82,15 @@ For each node, on its existing ESPHome device page:
 
 All four are diagnostic entities.
 
+The event and the last outage also carry:
+
+| Attribute | What it says |
+|---|---|
+| `together` | The other nodes that dropped off within 90 seconds. Several at once points to the router or the access point |
+| `nodes_followed` | How many nodes are followed in all |
+| `last_line_age` | Seconds between the last line and the outage. A large number means that line probably does not explain it |
+| `wifi_signal` | Last Wi-Fi signal before the outage, in dBm, if the node reports it |
+
 ### Causes
 
 | Cause | Meaning |
@@ -88,6 +100,25 @@ All four are diagnostic entities.
 | Unexpected restart | The node restarted without warning (needs `uptime`) |
 | Connection lost | The node kept running; only the connection dropped (needs `uptime`) |
 | Unknown | The node went away without warning, and it has no `uptime` sensor to tell which |
+
+### The card
+
+A dashboard card comes with the integration. Edit a dashboard, add a card and
+search for **ESPHome Blackbox**. (Dashboards managed in YAML need the resource
+`/esphome_blackbox/esphome-blackbox-card.js`, type `module`.)
+
+It draws one line per node that dropped off, with a mark per outage, colored by
+cause. Outages of three nodes or more at once stand out as a column. Tap a mark
+to see what is known about it: the cause in plain words, the reset reason, the
+Wi-Fi signal, the other nodes involved, and the last lines with their age.
+
+```yaml
+type: custom:esphome-blackbox-card
+hours: 24  # optional, 1 to 720
+title: ESPHome outages  # optional
+```
+
+In English and French, following your Home Assistant profile.
 
 ### Repair
 
@@ -114,8 +145,8 @@ MAC addresses are masked, and no encryption key is ever written.
 
 One more API connection per node. An ESP8266 accepts 4 by default and an
 ESP32 5; Home Assistant uses one. The node also sends its log lines twice,
-once to each client, at the level chosen above. When the node has an uptime or
-reset-reason sensor, its states are sent to this second client too; otherwise
+once to each client, at the level chosen above. When the node has an uptime,
+reset-reason or Wi-Fi signal sensor, its states are sent to this second client too; otherwise
 they are not.
 
 The last 50 lines per node are kept in memory. Only the lines attached to an
@@ -152,7 +183,9 @@ hardware so far:
   the update's own log lines attached;
 - an unexpected restart, after 14 minutes away: restart confirmed, with the
   reset reason "Reboot request from wifi";
-- the Repair, raised on a node that dropped off five times within an hour.
+- the Repair, raised on a node that dropped off five times within an hour;
+- the card, the age of the last line, and the Wi-Fi signal before an outage.
 
-Covered by the tests only: a restart the node announces without a firmware
-change (restart button, safe reboot), and nodes that use deep sleep.
+Covered by the tests only: several nodes dropping off together, a restart the
+node announces without a firmware change (restart button, safe reboot), and
+nodes that use deep sleep.

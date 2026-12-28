@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from custom_components.esphome_blackbox.journal import REASON_WAIT_SECONDS, NodeJournal
-from custom_components.esphome_blackbox.model import Cause, Reboot, classify
+from custom_components.esphome_blackbox.model import Cause, Outage, Reboot, classify, group_together
 from custom_components.esphome_blackbox.probe import UptimeSource
 
 T0 = 1_800_000_000.0
@@ -93,12 +93,9 @@ def test_uptime_that_kept_counting_excludes_a_restart() -> None:
     journal.on_disconnect(T0 + 100, False)
     journal.on_connect(T0 + 160, "Dec 1 2026, 10:00:00")
     assert journal.on_sources(T0 + 160, SECONDS, False) is None
-    # First state after reconnecting, published 30 s ago: the estimate is
-    # 30 s late, still within what "kept running" allows? No: it is beyond
-    # the margin, so it must not be read as a restart yet.
-    assert journal.on_uptime(T0 + 160, 1130.0, False) is None
-    # The fresh one settles it.
-    outage = journal.on_uptime(T0 + 190, 1190.0, False)
+    # Published 30 s ago, so the estimate is late by more than the margin. It
+    # still points to a boot from before the node was last seen running.
+    outage = journal.on_uptime(T0 + 160, 1130.0, False)
     assert outage is not None
     assert outage.reboot is Reboot.EXCLUDED
     assert outage.cause is Cause.NETWORK
@@ -264,3 +261,88 @@ def test_save_and_restore_round_trip() -> None:
     assert outage.lines[0].text == "[W][x:1]: careful"
     # A restored journal has not connected yet in this run.
     assert not restored.ever_connected
+
+
+def test_wifi_signal_is_frozen_then_forgotten() -> None:
+    journal = connected()
+    journal.on_wifi_signal(-61.0, False)
+    journal.on_wifi_signal(-84.0, False)
+    journal.on_wifi_signal(None, True)
+    journal.on_wifi_signal(float("nan"), False)
+    journal.on_disconnect(T0 + 10, False)
+    journal.on_connect(T0 + 20, None)
+    first = journal.on_sources(T0 + 20, None, False)
+    assert first is not None and first.wifi_signal == -84.0
+
+    # No new reading since: the old one must not be attached to this outage.
+    journal.on_disconnect(T0 + 30, False)
+    journal.on_connect(T0 + 40, None)
+    second = journal.on_sources(T0 + 40, None, False)
+    assert second is not None and second.wifi_signal is None
+
+
+def test_age_of_the_last_line() -> None:
+    journal = connected()
+    journal.on_log(T0 + 1, 2, "old line")
+    journal.on_disconnect(T0 + 7201, False)
+    assert journal.all_outages[-1].last_line_age == 7200
+    assert Outage(start=T0, announced=False).last_line_age is None
+
+
+def test_outages_at_the_same_time_are_linked_both_ways() -> None:
+    mine = Outage(start=T0, announced=False)
+    close = Outage(start=T0 + 80, announced=False)
+    later = Outage(start=T0 + 200, announced=False)
+    updated = Outage(start=T0 + 5, announced=False, firmware_changed=True)
+    others = [("B", [close]), ("C", [later]), ("D", [updated])]
+    assert group_together("A", mine, others, 90)
+    assert mine.together == ["B"] and close.together == ["A"]
+    assert later.together == [] and updated.together == []
+    # Seen again from the other side: nothing new, nothing doubled.
+    assert not group_together("B", close, [("A", [mine])], 90)
+
+    chosen = Outage(start=T0, announced=True)
+    assert not group_together("E", chosen, [("A", [mine])], 90)
+
+
+def test_new_fields_survive_storage_and_old_files_still_load() -> None:
+    outage = Outage(
+        start=T0, announced=False, end=T0 + 1, cause=Cause.NETWORK, wifi_signal=-80.0, together=["B"]
+    )
+    assert Outage.from_dict(outage.as_dict()) == outage
+    raw = outage.as_dict()
+    del raw["wifi_signal"], raw["together"]
+    old = Outage.from_dict(raw)
+    assert old.wifi_signal is None and old.together == []
+
+
+def test_a_long_uptime_is_never_a_restart_however_late_it_is_read() -> None:
+    # Seen on hardware: a 0.1 s loss just after Home Assistant started, on a
+    # node up for 12 hours. Its uptime was read late twice in a row, which
+    # moved the boot estimate by more than the margin.
+    journal = NodeJournal("node")
+    journal.on_connect(T0, "build")
+    journal.on_sources(T0, SECONDS, True)
+    journal.on_uptime(T0, 45_000.0, False)
+    journal.on_disconnect(T0 + 60, False)
+    journal.on_connect(T0 + 60.1, "build")
+    closed = journal.on_sources(T0 + 60.1, SECONDS, True)
+    journal.on_reset_reason(T0 + 60.2, "Reboot request from esphome.ota")
+    for late in (T0 + 90, T0 + 95):
+        closed = closed or journal.on_uptime(late, 45_000.0, False)
+    assert closed is not None
+    assert closed.reboot is Reboot.EXCLUDED and closed.cause is Cause.NETWORK
+    assert closed.reset_reason is None
+
+
+def test_a_restart_soon_after_boot_is_still_confirmed() -> None:
+    journal = NodeJournal("node")
+    journal.on_connect(T0, "build")
+    journal.on_sources(T0, SECONDS, False)
+    journal.on_uptime(T0, 45_000.0, False)
+    journal.on_disconnect(T0 + 90, False)  # noticed late: it is already back
+    journal.on_connect(T0 + 90.1, "build")
+    journal.on_sources(T0 + 90.1, SECONDS, False)
+    assert journal.on_uptime(T0 + 91, 70.0, False) is None
+    closed = journal.on_uptime(T0 + 111, 90.0, False)
+    assert closed is not None and closed.reboot is Reboot.CONFIRMED

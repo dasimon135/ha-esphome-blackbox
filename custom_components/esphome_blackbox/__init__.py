@@ -6,6 +6,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
+from .api import async_register_commands
+from .frontend import async_setup_card
 from .manager import BlackboxManager
 
 PLATFORMS: list[Platform] = [Platform.EVENT, Platform.SENSOR]
@@ -19,6 +21,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: BlackboxConfigEntry) -> 
     entry.runtime_data = manager
     await manager.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_register_commands(hass)
+    await async_setup_card(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 

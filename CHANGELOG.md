@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.2.0] - 2026-12-28
+
+### A dashboard card
+
+One time line for all the nodes, a mark per outage, and what is known about the
+one you tap. It ships with the integration: add a card and search for
+"ESPHome Blackbox". Nodes without an outage take a single line.
+
+### More context around each outage
+
+- **Nodes that drop off together are reported together.** When several nodes
+  go away within 90 seconds of each other, each outage names the others
+  (`together`, next to `nodes_followed`). Five nodes out of eight at once
+  points to the router or the access point, not to a node. Firmware updates
+  and announced restarts are left out. The event of the first node back may
+  fire before the others are noticed; its last outage sensor and the
+  diagnostics are completed afterwards.
+- **The age of the last line is shown.** At the default level a node can be
+  silent for hours, and an old warning was easy to read as its last words.
+  `last_line_age` gives the seconds between that line and the outage, the
+  Repair shows it too, and a line from another day carries its date.
+- **The Wi-Fi signal before the outage** (`wifi_signal`, in dBm), when the
+  node already has a `wifi_signal` sensor with "WiFi" in its name.
+
+### Fixed
+
+- A connection loss could be reported as an unexpected restart when the
+  node's uptime was read late, typically just after Home Assistant started. An
+  uptime longer than the time since the node was last seen now always rules a
+  restart out.
+
+A node with a Wi-Fi signal sensor now also sends its states to this second
+client, as nodes with an uptime or reset-reason sensor already did. Nothing to
+change in the firmware or the options, and recorded outages are kept. An outage
+recorded before this version keeps the cause it was given.
+
+### What has been seen on hardware
+
+The card, the age of the last line and the Wi-Fi signal have run on a Home
+Assistant with eight ESPHome nodes. Nodes dropping off together has not
+happened there yet: that part is covered by the tests only.
+
 ## [0.1.1] - 2026-12-27
 
 ### Real node restarts have now been observed
