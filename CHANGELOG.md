@@ -24,6 +24,13 @@ one you tap. It ships with the integration: add a card and search for
 - **The Wi-Fi signal before the outage** (`wifi_signal`, in dBm), when the
   node already has a `wifi_signal` sensor with "WiFi" in its name.
 
+### Fixed
+
+- A connection loss could be reported as an unexpected restart when the
+  node's uptime was read late, typically just after Home Assistant started. An
+  uptime longer than the time since the node was last seen now always rules a
+  restart out.
+
 A node with a Wi-Fi signal sensor now also sends its states to this second
 client, as nodes with an uptime or reset-reason sensor already did. Nothing to
 change in the firmware or the options, and recorded outages are kept.

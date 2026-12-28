@@ -93,12 +93,9 @@ def test_uptime_that_kept_counting_excludes_a_restart() -> None:
     journal.on_disconnect(T0 + 100, False)
     journal.on_connect(T0 + 160, "Dec 1 2026, 10:00:00")
     assert journal.on_sources(T0 + 160, SECONDS, False) is None
-    # First state after reconnecting, published 30 s ago: the estimate is
-    # 30 s late, still within what "kept running" allows? No: it is beyond
-    # the margin, so it must not be read as a restart yet.
-    assert journal.on_uptime(T0 + 160, 1130.0, False) is None
-    # The fresh one settles it.
-    outage = journal.on_uptime(T0 + 190, 1190.0, False)
+    # Published 30 s ago, so the estimate is late by more than the margin. It
+    # still points to a boot from before the node was last seen running.
+    outage = journal.on_uptime(T0 + 160, 1130.0, False)
     assert outage is not None
     assert outage.reboot is Reboot.EXCLUDED
     assert outage.cause is Cause.NETWORK
@@ -317,3 +314,35 @@ def test_new_fields_survive_storage_and_old_files_still_load() -> None:
     del raw["wifi_signal"], raw["together"]
     old = Outage.from_dict(raw)
     assert old.wifi_signal is None and old.together == []
+
+
+def test_a_long_uptime_is_never_a_restart_however_late_it_is_read() -> None:
+    # Seen on hardware: a 0.1 s loss just after Home Assistant started, on a
+    # node up for 12 hours. Its uptime was read late twice in a row, which
+    # moved the boot estimate by more than the margin.
+    journal = NodeJournal("node")
+    journal.on_connect(T0, "build")
+    journal.on_sources(T0, SECONDS, True)
+    journal.on_uptime(T0, 45_000.0, False)
+    journal.on_disconnect(T0 + 60, False)
+    journal.on_connect(T0 + 60.1, "build")
+    closed = journal.on_sources(T0 + 60.1, SECONDS, True)
+    journal.on_reset_reason(T0 + 60.2, "Reboot request from esphome.ota")
+    for late in (T0 + 90, T0 + 95):
+        closed = closed or journal.on_uptime(late, 45_000.0, False)
+    assert closed is not None
+    assert closed.reboot is Reboot.EXCLUDED and closed.cause is Cause.NETWORK
+    assert closed.reset_reason is None
+
+
+def test_a_restart_soon_after_boot_is_still_confirmed() -> None:
+    journal = NodeJournal("node")
+    journal.on_connect(T0, "build")
+    journal.on_sources(T0, SECONDS, False)
+    journal.on_uptime(T0, 45_000.0, False)
+    journal.on_disconnect(T0 + 90, False)  # noticed late: it is already back
+    journal.on_connect(T0 + 90.1, "build")
+    journal.on_sources(T0 + 90.1, SECONDS, False)
+    assert journal.on_uptime(T0 + 91, 70.0, False) is None
+    closed = journal.on_uptime(T0 + 111, 90.0, False)
+    assert closed is not None and closed.reboot is Reboot.CONFIRMED

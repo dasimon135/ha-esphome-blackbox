@@ -66,6 +66,8 @@ class NodeJournal:
         # minimum is the closest to the truth.
         self._boot_min: float | None = None
         self._boot_before: float | None = None
+        # When the node was last known to be running from that boot.
+        self._running_at: float | None = None
         self._samples = 0
         self._reason_fresh = False
         self._wifi_signal: float | None = None
@@ -151,6 +153,7 @@ class NodeJournal:
         if not self._resolving:
             if boot is not None:
                 self._boot_min = boot if self._boot_min is None else min(self._boot_min, boot)
+                self._running_at = now
             return None
         if self._decided:
             return None
@@ -168,6 +171,10 @@ class NodeJournal:
         if boot - before <= source.margin:
             # An estimate can only be late. If even this one is not later
             # than the one before the outage, the node kept running.
+            return self._decide(now, Reboot.EXCLUDED, boot)
+        if self._running_at is not None and boot < self._running_at - source.margin:
+            # It claims a boot from before we last saw it running, so the same
+            # boot, read late. A real restart can only come after that moment.
             return self._decide(now, Reboot.EXCLUDED, boot)
         if source.is_timestamp or self._samples >= 2:
             # The timestamp flavour is exact. For the duration flavour the
