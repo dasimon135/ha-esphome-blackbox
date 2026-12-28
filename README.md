@@ -101,6 +101,25 @@ The event and the last outage also carry:
 | Connection lost | The node kept running; only the connection dropped (needs `uptime`) |
 | Unknown | The node went away without warning, and it has no `uptime` sensor to tell which |
 
+### The card
+
+A dashboard card comes with the integration. Edit a dashboard, add a card and
+search for **ESPHome Blackbox**. (Dashboards managed in YAML need the resource
+`/esphome_blackbox/esphome-blackbox-card.js`, type `module`.)
+
+It draws one line per node that dropped off, with a mark per outage, colored by
+cause. Outages of three nodes or more at once stand out as a column. Tap a mark
+to see what is known about it: the cause in plain words, the reset reason, the
+Wi-Fi signal, the other nodes involved, and the last lines with their age.
+
+```yaml
+type: custom:esphome-blackbox-card
+hours: 24  # optional, 1 to 720
+title: ESPHome outages  # optional
+```
+
+In English and French, following your Home Assistant profile.
+
 ### Repair
 
 A Repair is raised when a node has 5 outages it did not choose within 60

@@ -7,6 +7,7 @@ tests are skipped there and run on Linux (CI, or the local docker image).
 from __future__ import annotations
 
 import time
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -33,6 +34,7 @@ from custom_components.esphome_blackbox.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 from custom_components.esphome_blackbox.event import format_line
+from custom_components.esphome_blackbox.frontend import CARD_URL, async_register_resource
 from custom_components.esphome_blackbox.manager import format_age
 from custom_components.esphome_blackbox.model import Cause, Line, Outage, Reboot
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryDisabler
@@ -309,3 +311,57 @@ async def test_an_old_line_shows_its_date_and_age(hass: HomeAssistant) -> None:
     assert format_line(line, line.ts + 5).count("-") == 0
     assert format_line(line, line.ts + 2 * 86400).startswith("2027-01-1")
     assert [format_age(s) for s in (6, 600, 8040, 90000)] == ["6 s", "10 min", "2 h 14", "1 d 1 h"]
+
+
+async def test_the_card_is_served_and_its_command_answers(
+    hass: HomeAssistant, hass_ws_client: Any, hass_client: Any
+) -> None:
+    esphome_entry(hass)
+    entry = await blackbox(hass)
+    RECORDERS[0].outage(time.time() - 60, Cause.NETWORK)
+    RECORDERS[0].outage(time.time() - 3 * 86400, Cause.NETWORK)
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "esphome_blackbox/outages"})
+    answer = await client.receive_json()
+    assert answer["success"]
+    (node,) = answer["result"]["nodes"]
+    assert node["name"] == "Node" and len(node["outages"]) == 1
+    assert node["outages"][0]["cause"] == "network"
+    assert "secret" not in repr(answer) and "192.168.1.7" not in repr({**node, "outages": []})
+    await client.send_json_auto_id({"type": "esphome_blackbox/outages", "hours": 168})
+    assert len((await client.receive_json())["result"]["nodes"][0]["outages"]) == 2
+
+    page = await (await hass_client()).get(CARD_URL)
+    assert page.status == 200 and "esphome-blackbox-card" in await page.text()
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await client.send_json_auto_id({"type": "esphome_blackbox/outages"})
+    assert (await client.receive_json())["error"]["code"] == "not_loaded"
+
+
+async def test_the_resource_is_created_once_then_refreshed(hass: HomeAssistant) -> None:
+    class Resources:
+        loaded = True
+
+        def __init__(self) -> None:
+            self.items: list[dict[str, Any]] = [{"id": "x", "url": "/local/other.js"}]
+
+        def async_items(self) -> list[dict[str, Any]]:
+            return self.items
+
+        async def async_create_item(self, data: dict[str, Any]) -> None:
+            self.items.append({"id": "ours", **data})
+
+        async def async_update_item(self, item_id: str, data: dict[str, Any]) -> None:
+            next(item for item in self.items if item["id"] == item_id).update(data)
+
+    resources = Resources()
+    hass.data["lovelace"] = SimpleNamespace(resource_mode="yaml", resources=resources)
+    await async_register_resource(hass, f"{CARD_URL}?v=1")
+    assert len(resources.items) == 1  # a YAML resource list is the user's own
+
+    hass.data["lovelace"].resource_mode = "storage"
+    await async_register_resource(hass, f"{CARD_URL}?v=1")
+    await async_register_resource(hass, f"{CARD_URL}?v=2")
+    assert [item["url"] for item in resources.items] == ["/local/other.js", f"{CARD_URL}?v=2"]

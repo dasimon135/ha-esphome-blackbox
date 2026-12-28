@@ -33,6 +33,8 @@ TOGETHER_SECONDS = 90
 
 # Lines carried by the event entity (the full set is in diagnostics).
 EVENT_LINES = 25
+# Lines per outage sent to the card.
+CARD_LINES = 25
 
 SAVE_DELAY_SECONDS = 30
 TICK_MINUTES = 5

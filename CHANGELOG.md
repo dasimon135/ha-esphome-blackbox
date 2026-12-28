@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### A dashboard card
+
+One time line for all the nodes, a mark per outage, and what is known about the
+one you tap. It ships with the integration: add a card and search for
+"ESPHome Blackbox". Nodes without an outage take a single line.
+
 ### More context around each outage
 
 - **Nodes that drop off together are reported together.** When several nodes
