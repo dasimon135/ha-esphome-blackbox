@@ -9,6 +9,7 @@ from custom_components.esphome_blackbox.probe import (
     SensorMeta,
     find_reset_reason,
     find_uptime,
+    find_wifi_signal,
 )
 
 
@@ -73,3 +74,16 @@ def test_reset_reason_by_name_then_by_icon() -> None:
     assert find_reset_reason([other, by_icon, by_name]) == 2
     assert find_reset_reason([other, by_icon]) == 1
     assert find_reset_reason([other]) is None
+
+
+def test_wifi_signal_is_the_nodes_own_and_in_dbm() -> None:
+    def signal(key: int, object_id: str, name: str, unit: str = "dBm") -> SensorMeta:
+        return SensorMeta(
+            key=key, object_id=object_id, name=name, unit=unit, device_class="signal_strength"
+        )
+
+    # A Bluetooth device relayed by the node has the same class and unit.
+    bluetooth = signal(1, "plant_rssi", "Plant RSSI")
+    percent = signal(2, "wifi_percent", "WiFi Percent", unit="%")
+    assert find_wifi_signal([bluetooth, percent]) is None
+    assert find_wifi_signal([bluetooth, percent, signal(3, "signal_wi-fi", "Signal Wi-Fi")]) == 3

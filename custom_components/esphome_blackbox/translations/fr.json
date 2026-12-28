@@ -77,11 +77,11 @@
   "issues": {
     "unstable": {
       "title": "{name} décroche sans arrêt",
-      "description": "{name} a décroché {count} fois en {minutes} minutes sans qu'on le lui demande.\n\nDernière ligne envoyée avant la coupure la plus récente :\n\n`{last_line}`\n\nL'entité événement Coupure de ce nœud porte les lignes d'avant chaque coupure, et le téléchargement des diagnostics les contient toutes. Ce message disparaît tout seul quand le nœud redevient stable."
+      "description": "{name} a décroché {count} fois en {minutes} minutes sans qu'on le lui demande.\n\nDernière ligne envoyée avant la coupure la plus récente (âge : {line_age}) :\n\n`{last_line}`\n\nL'entité événement Coupure de ce nœud porte les lignes d'avant chaque coupure, et le téléchargement des diagnostics les contient toutes. Ce message disparaît tout seul quand le nœud redevient stable."
     },
     "unstable_no_uptime": {
       "title": "{name} décroche sans arrêt",
-      "description": "{name} a décroché {count} fois en {minutes} minutes sans qu'on le lui demande.\n\nDernière ligne envoyée avant la coupure la plus récente :\n\n`{last_line}`\n\nCe nœud n'a pas de capteur uptime : on ne sait donc pas s'il redémarre ou s'il perd seulement sa connexion. Ajouter ceci à sa configuration ESPHome permet de distinguer les deux, et donne la raison de chaque redémarrage :\n\n```yaml\ndebug:\n\nsensor:\n  - platform: uptime\n    name: Uptime\n\ntext_sensor:\n  - platform: debug\n    reset_reason:\n      name: Reset reason\n```\n\nCe message disparaît tout seul quand le nœud redevient stable."
+      "description": "{name} a décroché {count} fois en {minutes} minutes sans qu'on le lui demande.\n\nDernière ligne envoyée avant la coupure la plus récente (âge : {line_age}) :\n\n`{last_line}`\n\nCe nœud n'a pas de capteur uptime : on ne sait donc pas s'il redémarre ou s'il perd seulement sa connexion. Ajouter ceci à sa configuration ESPHome permet de distinguer les deux, et donne la raison de chaque redémarrage :\n\n```yaml\ndebug:\n\nsensor:\n  - platform: uptime\n    name: Uptime\n\ntext_sensor:\n  - platform: debug\n    reset_reason:\n      name: Reset reason\n```\n\nCe message disparaît tout seul quand le nœud redevient stable."
     }
   }
 }

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from custom_components.esphome_blackbox.journal import REASON_WAIT_SECONDS, NodeJournal
-from custom_components.esphome_blackbox.model import Cause, Reboot, classify
+from custom_components.esphome_blackbox.model import Cause, Outage, Reboot, classify, group_together
 from custom_components.esphome_blackbox.probe import UptimeSource
 
 T0 = 1_800_000_000.0
@@ -264,3 +264,56 @@ def test_save_and_restore_round_trip() -> None:
     assert outage.lines[0].text == "[W][x:1]: careful"
     # A restored journal has not connected yet in this run.
     assert not restored.ever_connected
+
+
+def test_wifi_signal_is_frozen_then_forgotten() -> None:
+    journal = connected()
+    journal.on_wifi_signal(-61.0, False)
+    journal.on_wifi_signal(-84.0, False)
+    journal.on_wifi_signal(None, True)
+    journal.on_wifi_signal(float("nan"), False)
+    journal.on_disconnect(T0 + 10, False)
+    journal.on_connect(T0 + 20, None)
+    first = journal.on_sources(T0 + 20, None, False)
+    assert first is not None and first.wifi_signal == -84.0
+
+    # No new reading since: the old one must not be attached to this outage.
+    journal.on_disconnect(T0 + 30, False)
+    journal.on_connect(T0 + 40, None)
+    second = journal.on_sources(T0 + 40, None, False)
+    assert second is not None and second.wifi_signal is None
+
+
+def test_age_of_the_last_line() -> None:
+    journal = connected()
+    journal.on_log(T0 + 1, 2, "old line")
+    journal.on_disconnect(T0 + 7201, False)
+    assert journal.all_outages[-1].last_line_age == 7200
+    assert Outage(start=T0, announced=False).last_line_age is None
+
+
+def test_outages_at_the_same_time_are_linked_both_ways() -> None:
+    mine = Outage(start=T0, announced=False)
+    close = Outage(start=T0 + 80, announced=False)
+    later = Outage(start=T0 + 200, announced=False)
+    updated = Outage(start=T0 + 5, announced=False, firmware_changed=True)
+    others = [("B", [close]), ("C", [later]), ("D", [updated])]
+    assert group_together("A", mine, others, 90)
+    assert mine.together == ["B"] and close.together == ["A"]
+    assert later.together == [] and updated.together == []
+    # Seen again from the other side: nothing new, nothing doubled.
+    assert not group_together("B", close, [("A", [mine])], 90)
+
+    chosen = Outage(start=T0, announced=True)
+    assert not group_together("E", chosen, [("A", [mine])], 90)
+
+
+def test_new_fields_survive_storage_and_old_files_still_load() -> None:
+    outage = Outage(
+        start=T0, announced=False, end=T0 + 1, cause=Cause.NETWORK, wifi_signal=-80.0, together=["B"]
+    )
+    assert Outage.from_dict(outage.as_dict()) == outage
+    raw = outage.as_dict()
+    del raw["wifi_signal"], raw["together"]
+    old = Outage.from_dict(raw)
+    assert old.wifi_signal is None and old.together == []

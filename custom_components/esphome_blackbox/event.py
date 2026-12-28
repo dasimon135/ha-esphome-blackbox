@@ -19,11 +19,20 @@ from .model import Cause, Line, Outage
 LEVEL_LETTERS = {1: "E", 2: "W", 3: "I", 4: "C", 5: "D", 6: "V", 7: "VV"}
 
 
-def format_line(line: Line) -> str:
-    """A line as shown to the user: local time, level, text."""
+def format_line(line: Line, outage_start: float | None = None) -> str:
+    """A line as shown to the user: local time, level, text.
+
+    The date is added when the outage came on another day, so that an old line
+    is not read as the last words before it.
+    """
     stamp = dt_util.as_local(datetime.fromtimestamp(line.ts, dt_util.UTC))
     letter = LEVEL_LETTERS.get(line.level, "?")
-    return f"{stamp:%H:%M:%S} {letter} {line.text}"
+    when = f"{stamp:%H:%M:%S}"
+    if outage_start is not None:
+        start = dt_util.as_local(datetime.fromtimestamp(outage_start, dt_util.UTC))
+        if start.date() != stamp.date():
+            when = f"{stamp:%Y-%m-%d %H:%M:%S}"
+    return f"{when} {letter} {line.text}"
 
 
 async def async_setup_entry(
@@ -71,7 +80,15 @@ class OutageEvent(BlackboxEntity, EventEntity):
                 "restart": outage.reboot.value,
                 "reset_reason": outage.reset_reason,
                 "firmware_changed": outage.firmware_changed,
-                "lines": [format_line(line) for line in outage.lines[-EVENT_LINES:]],
+                "wifi_signal": outage.wifi_signal,
+                "together": list(outage.together),
+                "nodes_followed": len(self._manager.nodes),
+                "last_line_age": (
+                    None if outage.last_line_age is None else round(outage.last_line_age)
+                ),
+                "lines": [
+                    format_line(line, outage.start) for line in outage.lines[-EVENT_LINES:]
+                ],
             },
         )
         self.async_write_ha_state()

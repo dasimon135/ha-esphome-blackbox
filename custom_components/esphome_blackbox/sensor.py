@@ -93,6 +93,12 @@ class LastOutageSensor(BlackboxEntity, SensorEntity):
             "announced": outage.announced,
             "restart": outage.reboot.value,
             "reset_reason": outage.reset_reason,
+            "wifi_signal": outage.wifi_signal,
+            "together": list(outage.together),
+            "nodes_followed": len(self._manager.nodes),
+            "last_line_age": (
+                None if outage.last_line_age is None else round(outage.last_line_age)
+            ),
         }
 
 

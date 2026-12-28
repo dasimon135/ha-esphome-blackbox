@@ -26,6 +26,11 @@ RETENTION_DAYS = 30
 # updates every 60 s by default.
 RESOLVE_GRACE_SECONDS = 75
 
+# Outages of different nodes that start this close together are reported as one
+# event. A silent loss is only noticed when the API keep-alive gives up: a ping
+# every 20 s, abandoned after 4.5 times that, so up to 90 s apart.
+TOGETHER_SECONDS = 90
+
 # Lines carried by the event entity (the full set is in diagnostics).
 EVENT_LINES = 25
 

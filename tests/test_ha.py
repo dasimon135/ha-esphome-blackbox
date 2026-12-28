@@ -32,6 +32,8 @@ from custom_components.esphome_blackbox.const import (
 from custom_components.esphome_blackbox.diagnostics import (
     async_get_config_entry_diagnostics,
 )
+from custom_components.esphome_blackbox.event import format_line
+from custom_components.esphome_blackbox.manager import format_age
 from custom_components.esphome_blackbox.model import Cause, Line, Outage, Reboot
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryDisabler
 from homeassistant.core import HomeAssistant
@@ -279,3 +281,31 @@ async def test_diagnostics_mask_addresses_and_carry_no_key(hass: HomeAssistant) 
     text = repr(whole)
     assert "secret" not in text and "192.168.1.7" not in text and "AA:BB:CC" not in text
     assert "lost **IP** **MAC**" in one["outages"][0]["lines"][0]
+
+
+async def test_nodes_that_drop_together_name_each_other(hass: HomeAssistant) -> None:
+    other_mac = "11:22:33:44:55:66"
+    esphome_entry(hass, title="Kitchen")
+    esphome_entry(hass, other_mac, "Garage")
+    await blackbox(hass)
+    kitchen, garage = RECORDERS
+    now = time.time()
+    kitchen.outage(now - 60)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id(hass, "event", "outage")).attributes["together"] == []
+
+    garage.outage(now - 50)
+    await hass.async_block_till_done()
+    event = hass.states.get(entity_id(hass, "event", "outage", other_mac))
+    assert event.attributes["together"] == ["Kitchen"]
+    assert event.attributes["nodes_followed"] == 2
+    # The first node back learns about the second one afterwards.
+    last = hass.states.get(entity_id(hass, "sensor", "last_outage"))
+    assert last.attributes["together"] == ["Garage"]
+
+
+async def test_an_old_line_shows_its_date_and_age(hass: HomeAssistant) -> None:
+    line = Line(1_800_000_000.0, 2, "text")
+    assert format_line(line, line.ts + 5).count("-") == 0
+    assert format_line(line, line.ts + 2 * 86400).startswith("2027-01-1")
+    assert [format_age(s) for s in (6, 600, 8040, 90000)] == ["6 s", "10 min", "2 h 14", "1 d 1 h"]

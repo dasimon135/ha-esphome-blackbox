@@ -221,3 +221,23 @@ async def test_failure_while_setting_up_a_connection_records_nothing() -> None:
     # The disconnection the recorder caused itself is swallowed.
     await rig.disconnect(expected=True)
     assert not rig.journal.ever_connected and rig.outages == []
+
+
+async def test_wifi_signal_alone_is_enough_to_read_states() -> None:
+    rig = Rig()
+    rig.client.entities = [
+        SensorInfo(
+            key=21,
+            object_id="signal_wi-fi",
+            name="Signal Wi-Fi",
+            device_class="signal_strength",
+            unit_of_measurement="dBm",
+        )
+    ]
+    await rig.connect()
+    assert rig.client.on_state is not None
+    rig.client.on_state(SensorState(key=21, state=-84.0))
+    await rig.disconnect()
+    rig.now = T0 + 5
+    await rig.connect()
+    assert rig.outages[0].wifi_signal == -84.0

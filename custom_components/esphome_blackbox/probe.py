@@ -25,6 +25,7 @@ _UNIT_SECONDS = {
 }
 
 _UPTIME_NAME = re.compile(r"uptime|up.?time", re.IGNORECASE)
+_WIFI_NAME = re.compile(r"wi.?fi|wlan", re.IGNORECASE)
 _RESET_NAME = re.compile(r"reset.?reason|reboot.?reason|restart.?reason", re.IGNORECASE)
 
 # Smallest margin, in seconds, by which a boot estimate must move forward to
@@ -95,6 +96,22 @@ def find_uptime(sensors: list[SensorMeta]) -> UptimeSource | None:
                 unit_seconds=unit,
                 margin=max(MIN_MARGIN, 2 * step),
             )
+    return None
+
+
+def find_wifi_signal(sensors: list[SensorMeta]) -> int | None:
+    """Key of the node's own Wi-Fi signal sensor in dBm, if it has one.
+
+    The name has to say Wi-Fi: a Bluetooth device's signal, relayed by the
+    node, has the same device class and unit.
+    """
+    for meta in sensors:
+        if (
+            meta.device_class == "signal_strength"
+            and meta.unit == "dBm"
+            and _named(meta, _WIFI_NAME)
+        ):
+            return meta.key
     return None
 
 

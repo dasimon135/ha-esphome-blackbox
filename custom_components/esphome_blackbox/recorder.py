@@ -4,8 +4,8 @@ No Home Assistant import here, so the recorder can also be run from a plain
 script against real nodes (see scripts/live_capture.py).
 
 It sends nothing to the node except its subscriptions. It subscribes to logs
-always, and to states only when the node has an uptime or reset-reason sensor
-to read.
+always, and to states only when the node has an uptime, reset-reason or Wi-Fi
+signal sensor to read.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from aioesphomeapi import (
 
 from .journal import NodeJournal
 from .model import Outage
-from .probe import SensorMeta, find_reset_reason, find_uptime
+from .probe import SensorMeta, find_reset_reason, find_uptime, find_wifi_signal
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,6 +96,7 @@ class NodeRecorder:
         self._stopping = False
         self._own_disconnect = False
         self._reset_key: int | None = None
+        self._wifi_key: int | None = None
         self._timer: asyncio.TimerHandle | None = None
         self._stop_task: asyncio.Task[None] | None = None
         self._client = client_factory(
@@ -157,7 +158,9 @@ class NodeRecorder:
         now = self._clock()
         journal.on_connect(now, info.compilation_time, info.esphome_version)
 
-        uptime = find_uptime([_meta(e) for e in entities if isinstance(e, SensorInfo)])
+        sensors = [_meta(e) for e in entities if isinstance(e, SensorInfo)]
+        uptime = find_uptime(sensors)
+        self._wifi_key = find_wifi_signal(sensors)
         self._reset_key = find_reset_reason(
             [_meta(e) for e in entities if isinstance(e, TextSensorInfo)]
         )
@@ -167,7 +170,11 @@ class NodeRecorder:
             self._on_log,
             log_level=LOG_LEVEL_BY_NAME.get(self.log_level, LogLevel.LOG_LEVEL_WARN),
         )
-        if uptime is not None or self._reset_key is not None:
+        if (
+            uptime is not None
+            or self._reset_key is not None
+            or self._wifi_key is not None
+        ):
             self._client.subscribe_states(self._on_state)
         self._arm_timer()
         self._changed()
@@ -195,6 +202,9 @@ class NodeRecorder:
         source = journal.uptime
         closed: Outage | None = None
         if isinstance(state, SensorState):
+            if state.key == self._wifi_key:
+                journal.on_wifi_signal(state.state, state.missing_state)
+                return
             if source is None or state.key != source.key:
                 return
             closed = journal.on_uptime(self._clock(), state.state, state.missing_state)

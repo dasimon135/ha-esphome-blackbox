@@ -33,8 +33,9 @@ this integration can state depends on what the node exposes:
 | Nothing special | Each outage: when, how long, announced by the node or not, the lines before it, and whether the firmware changed meanwhile |
 | An `uptime` sensor | Also: restart confirmed, or ruled out (a plain connection loss) |
 | A `debug` reset-reason text sensor | Also: the reason of the restart (power-on, watchdog, crash, software) |
+| A `wifi_signal` sensor with "WiFi" in its name | Also: the last signal reported before the outage |
 
-Both are standard ESPHome components. To add them:
+All are standard ESPHome components. To add them:
 
 ```yaml
 debug:
@@ -42,6 +43,8 @@ debug:
 sensor:
   - platform: uptime
     name: Uptime
+  - platform: wifi_signal
+    name: WiFi Signal
 
 text_sensor:
   - platform: debug
@@ -79,6 +82,15 @@ For each node, on its existing ESPHome device page:
 
 All four are diagnostic entities.
 
+The event and the last outage also carry:
+
+| Attribute | What it says |
+|---|---|
+| `together` | The other nodes that dropped off within 90 seconds. Several at once points to the router or the access point |
+| `nodes_followed` | How many nodes are followed in all |
+| `last_line_age` | Seconds between the last line and the outage. A large number means that line probably does not explain it |
+| `wifi_signal` | Last Wi-Fi signal before the outage, in dBm, if the node reports it |
+
 ### Causes
 
 | Cause | Meaning |
@@ -114,8 +126,8 @@ MAC addresses are masked, and no encryption key is ever written.
 
 One more API connection per node. An ESP8266 accepts 4 by default and an
 ESP32 5; Home Assistant uses one. The node also sends its log lines twice,
-once to each client, at the level chosen above. When the node has an uptime or
-reset-reason sensor, its states are sent to this second client too; otherwise
+once to each client, at the level chosen above. When the node has an uptime,
+reset-reason or Wi-Fi signal sensor, its states are sent to this second client too; otherwise
 they are not.
 
 The last 50 lines per node are kept in memory. Only the lines attached to an

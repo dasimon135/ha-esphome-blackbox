@@ -38,11 +38,12 @@ from .const import (
     STORAGE_KEY,
     STORAGE_VERSION,
     TICK_MINUTES,
+    TOGETHER_SECONDS,
     signal_node_outage,
     signal_node_update,
 )
 from .journal import NodeJournal
-from .model import Outage
+from .model import Outage, group_together
 from .recorder import NodeRecorder
 
 _LOGGER = logging.getLogger(__name__)
@@ -62,6 +63,18 @@ class Node:
     recorder: NodeRecorder
     # What the recorder was built from, to notice a changed address or key.
     connection: tuple[Any, ...]
+
+
+def format_age(seconds: float) -> str:
+    """A duration in units that read the same in every language."""
+    total = int(seconds)
+    if total < 60:
+        return f"{total} s"
+    if total < 3600:
+        return f"{total // 60} min"
+    if total < 86400:
+        return f"{total // 3600} h {total % 3600 // 60:02d}"
+    return f"{total // 86400} d {total % 86400 // 3600} h"
 
 
 def _connection(entry: ConfigEntry) -> tuple[Any, ...]:
@@ -230,6 +243,16 @@ class BlackboxManager:
         _LOGGER.debug(
             "%s was away for %.0f s (%s)", node.journal.name, outage.duration or 0, outage.cause
         )
+        # Before the event fires, so that it carries the other nodes' names.
+        others = [n for n in self.nodes.values() if n is not node]
+        if group_together(
+            node.journal.name,
+            outage,
+            [(n.journal.name, n.journal.all_outages) for n in others],
+            TOGETHER_SECONDS,
+        ):
+            for other in others:
+                async_dispatcher_send(self.hass, signal_node_update(other.mac))
         async_dispatcher_send(self.hass, signal_node_outage(mac), outage)
         self._update_issue(node)
         self._schedule_save()
@@ -254,6 +277,7 @@ class BlackboxManager:
             return
         last = journal.last_outage
         last_line = last.lines[-1].text if last and last.lines else "-"
+        age = last.last_line_age if last else None
         ir.async_create_issue(
             self.hass,
             DOMAIN,
@@ -269,6 +293,7 @@ class BlackboxManager:
                 ),
                 "minutes": str(int(self.window_seconds // 60)),
                 "last_line": last_line[:200],
+                "line_age": "-" if age is None else format_age(age),
             },
         )
 

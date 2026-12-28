@@ -77,11 +77,11 @@
   "issues": {
     "unstable": {
       "title": "{name} keeps dropping off",
-      "description": "{name} dropped off {count} times in the last {minutes} minutes without being asked to.\n\nLast line it sent before the latest outage:\n\n`{last_line}`\n\nThe Outage event entity of this node carries the lines before each outage, and its diagnostics download has all of them. This message goes away by itself once the node is stable again."
+      "description": "{name} dropped off {count} times in the last {minutes} minutes without being asked to.\n\nLast line it sent before the latest outage (age: {line_age}):\n\n`{last_line}`\n\nThe Outage event entity of this node carries the lines before each outage, and its diagnostics download has all of them. This message goes away by itself once the node is stable again."
     },
     "unstable_no_uptime": {
       "title": "{name} keeps dropping off",
-      "description": "{name} dropped off {count} times in the last {minutes} minutes without being asked to.\n\nLast line it sent before the latest outage:\n\n`{last_line}`\n\nThis node has no uptime sensor, so it is not known whether it restarts or only loses its connection. Adding this to its ESPHome configuration tells the two apart, and gives the reason of each restart:\n\n```yaml\ndebug:\n\nsensor:\n  - platform: uptime\n    name: Uptime\n\ntext_sensor:\n  - platform: debug\n    reset_reason:\n      name: Reset reason\n```\n\nThis message goes away by itself once the node is stable again."
+      "description": "{name} dropped off {count} times in the last {minutes} minutes without being asked to.\n\nLast line it sent before the latest outage (age: {line_age}):\n\n`{last_line}`\n\nThis node has no uptime sensor, so it is not known whether it restarts or only loses its connection. Adding this to its ESPHome configuration tells the two apart, and gives the reason of each restart:\n\n```yaml\ndebug:\n\nsensor:\n  - platform: uptime\n    name: Uptime\n\ntext_sensor:\n  - platform: debug\n    reset_reason:\n      name: Reset reason\n```\n\nThis message goes away by itself once the node is stable again."
     }
   }
 }
