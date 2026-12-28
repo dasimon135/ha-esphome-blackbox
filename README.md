@@ -183,7 +183,9 @@ hardware so far:
   the update's own log lines attached;
 - an unexpected restart, after 14 minutes away: restart confirmed, with the
   reset reason "Reboot request from wifi";
-- the Repair, raised on a node that dropped off five times within an hour.
+- the Repair, raised on a node that dropped off five times within an hour;
+- the card, the age of the last line, and the Wi-Fi signal before an outage.
 
-Covered by the tests only: a restart the node announces without a firmware
-change (restart button, safe reboot), and nodes that use deep sleep.
+Covered by the tests only: several nodes dropping off together, a restart the
+node announces without a firmware change (restart button, safe reboot), and
+nodes that use deep sleep.

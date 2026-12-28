@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0] - 2026-12-28
 
 ### A dashboard card
 
@@ -33,7 +33,14 @@ one you tap. It ships with the integration: add a card and search for
 
 A node with a Wi-Fi signal sensor now also sends its states to this second
 client, as nodes with an uptime or reset-reason sensor already did. Nothing to
-change in the firmware or the options, and recorded outages are kept.
+change in the firmware or the options, and recorded outages are kept. An outage
+recorded before this version keeps the cause it was given.
+
+### What has been seen on hardware
+
+The card, the age of the last line and the Wi-Fi signal have run on a Home
+Assistant with eight ESPHome nodes. Nodes dropping off together has not
+happened there yet: that part is covered by the tests only.
 
 ## [0.1.1] - 2026-12-27
 
